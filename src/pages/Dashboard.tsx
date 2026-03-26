@@ -1,245 +1,130 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext } from 'react';
 import { Link } from 'react-router-dom';
 import { AppContext } from '../App';
-import { addRings, getLevelName } from '../store/gameState';
-import { MechanixWidget } from '../components/MechanixWidget';
-import { dailyBriefs, encouragements } from '../utils/mechanixMessages';
+import { getLevelName } from '../store/gameState';
 
-const turboBoosters = [
-  '⚡ Fais 10 répétitions d\'un exercice de maths en 5 min!',
-  '📖 Lis 2 pages de ton manuel de français à voix haute.',
-  '🧠 Écris 3 choses que tu as apprises cette semaine.',
-  '💪 Fais 20 sauts sur place puis reviens studier!',
-  '🎯 Résous un problème de maths difficile en 5 min.',
-  '📝 Écris ta phrase signature Overdrive 5 fois.',
-  '🔬 Trouve 1 exemple de science dans ta maison maintenant.',
-  '🗺️ Place 5 capitales sur une carte mentale.',
-  '⚽ Visualise ton équipe gagner le match cette semaine.',
-  '🤖 Décris les 3 forces de Mechanix à voix haute.',
+const subjects = [
+  { key: 'maths',      label: 'Mathématiques', icon: '🔢', color: '#00d4ff', to: '/phase/2' },
+  { key: 'francais',   label: 'Français',       icon: '📖', color: '#00ff88', to: '/phase/2' },
+  { key: 'sciences',   label: 'Sciences',       icon: '🔬', color: '#9d4edd', to: '/phase/2' },
+  { key: 'geographie', label: 'Géographie',     icon: '🗺️', color: '#ffd700', to: '/phase/2' },
+  { key: 'histoire',   label: 'Histoire',       icon: '📜', color: '#ff6b6b', to: '/phase/2' },
 ];
 
-const quickActions = [
-  { icon: '📚', label: 'Académique', to: '/phase/2', color: 'var(--color-primary)' },
-  { icon: '⚽', label: 'Ligue Soccer', to: '/soccer', color: 'var(--color-soccer)' },
-  { icon: '💰', label: 'Banque', to: '/bank', color: 'var(--color-secondary)' },
-  { icon: '🖥️', label: 'Code Lab', to: '/codelab', color: 'var(--color-success)' },
-  { icon: '🔧', label: 'Atelier 3D', to: '/phase/3', color: 'var(--color-robot)' },
-  { icon: '🤖', label: 'Mechanix', to: '/robot', color: 'var(--color-robot)' },
+const extras = [
+  { icon: '🖥️', label: 'Code Lab',  to: '/codelab', color: '#00ff88' },
+  { icon: '🔧', label: 'Atelier 3D', to: '/phase/3', color: '#9d4edd' },
+  { icon: '⚽', label: 'Soccer',     to: '/soccer',  color: '#00cc44' },
 ];
 
 export function Dashboard() {
-  const { state, setState, addNotification } = useContext(AppContext);
-  const [turboVisible, setTurboVisible] = useState(false);
-  const [turboChallenge, setTurboChallenge] = useState('');
-  const [turboDone, setTurboDone] = useState(false);
-
-  const dailyMsg = dailyBriefs[new Date().getDate() % dailyBriefs.length];
+  const { state } = useContext(AppContext);
   const levelName = getLevelName(state.robot.level);
 
-  function handleMissionComplete(missionId: string) {
-    const mission = state.weeklyMissions.find((m) => m.id === missionId);
-    if (!mission || mission.completed) return;
-    const newMissions = state.weeklyMissions.map((m) =>
-      m.id === missionId ? { ...m, completed: true } : m
-    );
-    const newState = addRings({ ...state, weeklyMissions: newMissions }, mission.rings);
-    setState(newState);
-    addNotification(`+${mission.rings} Rings 💍`, 'rings');
-  }
+  // How many units completed per subject (4 units each)
+  const progress = subjects.map((s) => {
+    const done = [0, 1, 2, 3].filter((i) =>
+      state.completedActivities.includes(`quiz_${s.key}_${i}`)
+    ).length;
+    return { ...s, done, total: 4 };
+  });
 
-  function handleTurboBoost() {
-    const random = turboBoosters[Math.floor(Math.random() * turboBoosters.length)];
-    setTurboChallenge(random);
-    setTurboVisible(true);
-    setTurboDone(false);
-  }
-
-  function handleTurboDone() {
-    if (turboDone) return;
-    const newState = addRings(state, 15);
-    setState(newState);
-    addNotification('+15 Rings 💍 — Turbo Boost!', 'rings');
-    setTurboDone(true);
-  }
-
-  const missionBorderColors = { main: 'var(--color-secondary)', secondary: 'var(--color-primary)', bonus: 'var(--color-robot)' };
-  const recentLogs = state.activityLog.slice(0, 5);
+  const totalDone = progress.reduce((acc, s) => acc + s.done, 0);
+  const totalPossible = progress.reduce((acc, s) => acc + s.total, 0);
 
   return (
-    <div style={{ maxWidth: '700px', margin: '0 auto', padding: '1rem' }}>
-      {/* Top Bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', paddingTop: '0.5rem' }}>
+    <div style={{ maxWidth: '680px', margin: '0 auto', padding: '1rem 1rem 2rem' }}>
+
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', paddingTop: '0.25rem' }}>
         <div>
-          <div style={{ fontWeight: 900, fontSize: '1rem', color: 'var(--text-primary)' }}>
-            {state.player.name || 'Agent'}
-          </div>
-          <div className="badge badge-primary" style={{ fontSize: '0.65rem' }}>
-            Phase {state.currentPhase} · {levelName}
-          </div>
+          <div style={{ fontWeight: 900, fontSize: '1.1rem' }}>{state.player.name || 'Agent'}</div>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{levelName} · {state.streak > 0 ? `🔥 ${state.streak} j` : 'Commence aujourd\'hui'}</div>
         </div>
-        <div className="overdrive-title" style={{ fontSize: '1.4rem', letterSpacing: '0.2em' }}>OVERDRIVE</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          <span style={{ fontSize: '1.1rem' }} className="animate-ring-spin">💍</span>
-          <span style={{ color: 'var(--color-secondary)', fontWeight: 900 }}>{state.rings}</span>
+        <div style={{ fontWeight: 900, fontSize: '1.3rem', letterSpacing: '0.15em', color: 'var(--color-primary)' }}>OVERDRIVE</div>
+      </div>
+
+      {/* Overall progress bar */}
+      <div style={{ background: 'var(--bg-card)', border: '1px solid var(--bg-border)', borderRadius: '10px', padding: '1rem', marginBottom: '1.25rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+          <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>Progression globale</span>
+          <span style={{ color: 'var(--color-primary)', fontWeight: 700 }}>{totalDone} / {totalPossible} unités</span>
+        </div>
+        <div style={{ height: '8px', background: 'var(--bg-border)', borderRadius: '4px' }}>
+          <div style={{ height: '100%', width: `${(totalDone / totalPossible) * 100}%`, background: 'var(--color-primary)', borderRadius: '4px', transition: 'width 0.4s' }} />
         </div>
       </div>
 
-      {/* Hero: Mechanix + Mission */}
-      <div className="card-glow" style={{ marginBottom: '1rem', textAlign: 'center' }}>
-        <MechanixWidget
-          level={state.robot.level}
-          name={state.robot.name}
-          signature={state.robot.signature}
-          color={state.robot.color}
-          large={false}
-        />
-        <div style={{ marginTop: '0.75rem', color: 'var(--text-muted)', fontStyle: 'italic', fontSize: '0.9rem' }}>
-          "{dailyMsg}"
-        </div>
-        <div style={{ marginTop: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
-          <span style={{ fontSize: '1.2rem' }}>🔥</span>
-          <span style={{ color: 'var(--color-danger)', fontWeight: 700 }}>{state.streak} jour{state.streak !== 1 ? 's' : ''} de streak</span>
-        </div>
+      {/* Subject progress list */}
+      <div style={{ fontWeight: 700, fontSize: '0.8rem', color: 'var(--text-muted)', letterSpacing: '0.08em', marginBottom: '0.6rem' }}>
+        MATIÈRES
       </div>
-
-      {/* Weekly Missions */}
-      <h3 style={{ fontWeight: 700, color: 'var(--text-muted)', fontSize: '0.8rem', letterSpacing: '0.1em', marginBottom: '0.5rem' }}>
-        🎯 MISSIONS DE LA SEMAINE
-      </h3>
-      <div style={{ display: 'flex', gap: '0.75rem', overflowX: 'auto', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
-        {state.weeklyMissions.map((mission) => (
-          <div
-            key={mission.id}
-            className="card"
-            style={{
-              minWidth: '180px',
-              border: `1px solid ${missionBorderColors[mission.type]}`,
-              opacity: mission.completed ? 0.7 : 1,
-              flexShrink: 0,
-            }}
-          >
-            <div style={{ fontSize: '0.75rem', color: missionBorderColors[mission.type], fontWeight: 700, marginBottom: '0.25rem', textTransform: 'uppercase' }}>
-              {mission.type === 'main' ? '⭐ Principale' : mission.type === 'secondary' ? '🥈 Secondaire' : '💎 Bonus'}
-            </div>
-            <div style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>
-              {mission.name}
-            </div>
-            <div style={{ color: 'var(--color-secondary)', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.5rem' }}>
-              +{mission.rings} 💍
-            </div>
-            {mission.completed ? (
-              <div style={{ color: 'var(--color-success)', fontSize: '0.8rem', fontWeight: 700 }}>✅ Complété!</div>
-            ) : (
-              <button
-                className="btn-primary"
-                style={{ width: '100%', padding: '0.4rem', fontSize: '0.8rem' }}
-                onClick={() => handleMissionComplete(mission.id)}
-              >
-                Compléter
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Stats Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1rem' }}>
-        <div className="card" style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '1.5rem' }}>💍</div>
-          <div style={{ color: 'var(--color-secondary)', fontWeight: 900, fontSize: '1.3rem' }}>{state.rings}</div>
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Rings</div>
-        </div>
-        <div className="card" style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '1.5rem' }}>💰</div>
-          <div style={{ color: 'var(--color-secondary)', fontWeight: 900, fontSize: '1.3rem' }}>{state.credits}</div>
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Crédits</div>
-        </div>
-        <div className="card" style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '1.5rem' }}>🔥</div>
-          <div style={{ color: 'var(--color-danger)', fontWeight: 900, fontSize: '1.3rem' }}>{state.streak}</div>
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Jours de streak</div>
-        </div>
-        <div className="card" style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '1.5rem' }}>📊</div>
-          <div style={{ color: 'var(--color-primary)', fontWeight: 900, fontSize: '1.3rem' }}>Phase {state.currentPhase}</div>
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Phase actuelle</div>
-        </div>
-      </div>
-
-      {/* Quick Actions */}
-      <h3 style={{ fontWeight: 700, color: 'var(--text-muted)', fontSize: '0.8rem', letterSpacing: '0.1em', marginBottom: '0.5rem' }}>
-        ⚡ ACTIONS RAPIDES
-      </h3>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem', marginBottom: '1rem' }}>
-        {quickActions.map((action) => (
-          <Link
-            key={action.to}
-            to={action.to}
-            style={{ textDecoration: 'none' }}
-          >
+      <div style={{ marginBottom: '1.25rem' }}>
+        {progress.map((s) => (
+          <Link key={s.key} to={s.to} style={{ textDecoration: 'none' }}>
             <div
-              className="card"
               style={{
-                textAlign: 'center',
-                cursor: 'pointer',
-                transition: 'all 0.2s',
-                border: `1px solid ${action.color}30`,
-                padding: '1rem 0.5rem',
+                display: 'flex', alignItems: 'center', gap: '0.75rem',
+                background: 'var(--bg-card)', border: '1px solid var(--bg-border)',
+                borderRadius: '8px', padding: '0.7rem 0.9rem', marginBottom: '0.4rem',
+                cursor: 'pointer', transition: 'border-color 0.2s',
               }}
-              onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.borderColor = action.color; (e.currentTarget as HTMLDivElement).style.transform = 'translateY(-2px)'; }}
-              onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.borderColor = `${action.color}30`; (e.currentTarget as HTMLDivElement).style.transform = 'translateY(0)'; }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.borderColor = s.color; }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--bg-border)'; }}
             >
-              <div style={{ fontSize: '1.8rem', marginBottom: '0.35rem' }}>{action.icon}</div>
-              <div style={{ fontSize: '0.75rem', color: action.color, fontWeight: 600 }}>{action.label}</div>
+              <span style={{ fontSize: '1.3rem' }}>{s.icon}</span>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '0.88rem', fontWeight: 600 }}>{s.label}</div>
+                <div style={{ height: '4px', background: 'var(--bg-border)', borderRadius: '2px', marginTop: '0.35rem' }}>
+                  <div style={{ height: '100%', width: `${(s.done / s.total) * 100}%`, background: s.color, borderRadius: '2px', transition: 'width 0.4s' }} />
+                </div>
+              </div>
+              <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem', flexShrink: 0 }}>
+                {s.done}/{s.total}
+              </span>
             </div>
           </Link>
         ))}
       </div>
 
-      {/* Turbo Boost */}
-      <div className="card" style={{ marginBottom: '1rem', border: '1px solid rgba(255,215,0,0.3)' }}>
-        <div style={{ fontWeight: 700, color: 'var(--color-secondary)', marginBottom: '0.5rem' }}>
-          ⚡ Énergie basse? Active le TURBO BOOST!
-        </div>
-        <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '0.75rem' }}>
-          Un mini-défi de 5 minutes max pour relancer la machine.
-        </div>
-        {!turboVisible ? (
-          <button className="btn-secondary" onClick={handleTurboBoost} style={{ width: '100%' }}>
-            ⚡ Obtenir un Turbo Boost
-          </button>
-        ) : (
-          <div>
-            <div style={{ background: 'rgba(255,215,0,0.1)', border: '1px solid var(--color-secondary)', borderRadius: '8px', padding: '0.75rem', marginBottom: '0.75rem', color: 'var(--text-primary)', fontWeight: 600 }}>
-              {turboChallenge}
+      {/* Extra sections */}
+      <div style={{ fontWeight: 700, fontSize: '0.8rem', color: 'var(--text-muted)', letterSpacing: '0.08em', marginBottom: '0.6rem' }}>
+        COMPÉTENCES SPÉCIALES
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem', marginBottom: '1.25rem' }}>
+        {extras.map((e) => (
+          <Link key={e.to} to={e.to} style={{ textDecoration: 'none' }}>
+            <div
+              style={{
+                background: 'var(--bg-card)', border: '1px solid var(--bg-border)',
+                borderRadius: '8px', padding: '0.9rem 0.5rem', textAlign: 'center',
+                cursor: 'pointer', transition: 'border-color 0.2s',
+              }}
+              onMouseEnter={(ev) => { (ev.currentTarget as HTMLDivElement).style.borderColor = e.color; }}
+              onMouseLeave={(el) => { (el.currentTarget as HTMLDivElement).style.borderColor = 'var(--bg-border)'; }}
+            >
+              <div style={{ fontSize: '1.6rem', marginBottom: '0.3rem' }}>{e.icon}</div>
+              <div style={{ fontSize: '0.75rem', color: e.color, fontWeight: 600 }}>{e.label}</div>
             </div>
-            {!turboDone ? (
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button className="btn-success" style={{ flex: 1 }} onClick={handleTurboDone}>✅ C'est fait! (+15 Rings)</button>
-                <button className="btn-ghost" onClick={handleTurboBoost}>🔄 Autre défi</button>
-              </div>
-            ) : (
-              <div style={{ color: 'var(--color-success)', fontWeight: 700, textAlign: 'center' }}>
-                🔥 Turbo Boost activé! +15 Rings gagnés!
-              </div>
-            )}
-          </div>
-        )}
+          </Link>
+        ))}
       </div>
 
-      {/* Recent Activity */}
-      {recentLogs.length > 0 && (
-        <div className="card">
-          <div style={{ fontWeight: 700, color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '0.75rem' }}>
-            📋 Activité récente
+      {/* Recent activity log */}
+      {state.activityLog.length > 0 && (
+        <>
+          <div style={{ fontWeight: 700, fontSize: '0.8rem', color: 'var(--text-muted)', letterSpacing: '0.08em', marginBottom: '0.6rem' }}>
+            ACTIVITÉ RÉCENTE
           </div>
-          {recentLogs.map((log) => (
-            <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.4rem 0', borderBottom: '1px solid var(--bg-border)', fontSize: '0.85rem' }}>
-              <span style={{ color: 'var(--text-muted)' }}>{log.text}</span>
-              <span style={{ color: 'var(--color-secondary)', fontWeight: 700 }}>+{log.rings} 💍</span>
-            </div>
-          ))}
-        </div>
+          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--bg-border)', borderRadius: '10px', overflow: 'hidden' }}>
+            {state.activityLog.slice(0, 6).map((log) => (
+              <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.6rem 1rem', borderBottom: '1px solid var(--bg-border)', fontSize: '0.85rem' }}>
+                <span style={{ color: 'var(--text-muted)' }}>{log.text}</span>
+                <span style={{ color: 'var(--color-secondary)', fontWeight: 700, flexShrink: 0, marginLeft: '0.5rem' }}>+{log.rings} 💍</span>
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
